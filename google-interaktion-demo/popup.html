@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Google Interaktions-Demo 1.1.0</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { width: 350px; margin: 0; padding: 17px; color: #182230; background: #f3f6fb; font: 14px/1.45 Arial, sans-serif; }
+    h1 { margin: 0 0 5px; font-size: 19px; }
+    .intro { margin: 0 0 12px; color: #586579; font-size: 12px; }
+    label { display: block; margin: 10px 0 5px; font-weight: 700; }
+    input, select { width: 100%; padding: 10px; border: 1px solid #bdc8d8; border-radius: 8px; background: white; color: #182230; font: inherit; }
+    .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .interval-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .hint { margin-top: 4px; color: #667386; font-size: 10px; }
+    .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 13px; }
+    button { border: 0; border-radius: 8px; padding: 10px; background: #dce5f1; color: #172033; font-weight: 700; cursor: pointer; }
+    button.primary { background: #1558c0; color: white; }
+    button.stop { background: #f5dddd; color: #8b2020; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .status { margin-top: 13px; padding: 11px; background: white; border: 1px solid #d5deea; border-radius: 9px; min-height: 70px; }
+    #progress { font-weight: 700; }
+    #message { margin-top: 4px; color: #536176; overflow-wrap: anywhere; }
+    .note { margin-top: 11px; color: #667386; font-size: 11px; }
+    .tag { display: inline-block; margin: 2px 0 4px; padding: 3px 7px; border-radius: 20px; background: #e2edff; color: #174c9d; font-size: 11px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>Google Interaktions-Demo</h1>
+  <p class="intro">Sichtbare Demonstration auf einer echten Google-Seite.</p>
+  <span class="tag">Begrenzt · transparent · maximal 200 Suchläufe</span>
+
+  <label for="term">Suchbegriff</label>
+  <input id="term" type="text" maxlength="120" value="Goldankauf Hannover" placeholder="Suchbegriff eingeben" autocomplete="off">
+
+  <div class="settings">
+    <div>
+      <label for="total">Anzahl der Läufe</label>
+      <input id="total" type="number" min="1" max="200" step="1" value="1" inputmode="numeric">
+    </div>
+    <div>
+      <label for="gapAmount">Pause dazwischen</label>
+      <div class="interval-controls">
+        <input id="gapAmount" type="number" min="10" max="3599" step="1" value="30" inputmode="numeric" aria-label="Pausenlänge">
+        <select id="gapUnit" aria-label="Zeiteinheit">
+          <option value="seconds" selected>Sekunden</option>
+          <option value="minutes">Minuten</option>
+        </select>
+      </div>
+      <div class="hint">10 Sekunden bis 60 Minuten</div>
+    </div>
+  </div>
+
+  <div class="buttons">
+    <button id="start" class="primary">Start</button>
+    <button id="pause">Pause</button>
+    <button id="resume">Fortsetzen</button>
+    <button id="stop" class="stop">Stopp</button>
+  </div>
+
+  <div class="status">
+    <strong id="status">Bereit</strong>
+    <div id="progress">0 / 1 Durchläufe</div>
+    <div id="message">Start öffnet Google, gibt den Suchbegriff sichtbar ein und scrollt durch die Ergebnisse. Jeder Durchlauf verwendet denselben Suchbegriff.</div>
+  </div>
+
+  <p class="note">Der farbige Zeiger ist eine sichtbare Animation innerhalb der Google-Seite, nicht die echte Mac-Maus. Tastaturereignisse sind synthetisch und als Demo erkennbar. Es gibt keine Tarnung oder Umgehung von Bot-Erkennung. Maximal 200 Google-Suchläufe. Pausenlänge frei einstellbar von 10 Sekunden bis 60 Minuten. Chrome kann geplante Zeiten verzögern; bei gepackten Erweiterungen gilt für Chrome-Alarme ein Mindestabstand von 30 Sekunden.</p>
+  <script src="popup.js"></script>
+</body>
+</html>
