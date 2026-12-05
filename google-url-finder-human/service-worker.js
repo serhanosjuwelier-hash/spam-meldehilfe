@@ -18,6 +18,9 @@ function publicSession() {
     randomUserAgent: session?.randomUserAgent !== false,
     simulateReading: session?.simulateReading !== false,
     clickFoundResult: session?.clickFoundResult !== false,
+    postVisitScroll: session?.postVisitScroll !== false,
+    postClickEnabled: session?.postClickEnabled === true,
+    postClickText: session?.postClickText || "",
     results: session?.results || [],
     running
   };
@@ -645,6 +648,22 @@ async function runTab(tabNumber) {
             await save();
             send();
             await randomDelay(3000, 5000);
+            if (session.postVisitScroll || (session.postClickEnabled && session.postClickText)) {
+              result.status = (result.foundPosition ? `GEKLICKT – Platz ${result.foundPosition}` : "GEKLICKT") + " · Zielseite wird besucht …";
+              await save();
+              send();
+              const visit = await postVisitTarget(tab.id, delays, session);
+              if (visit?.clicked) {
+                result.status = `GEKLICKT – Platz ${result.foundPosition || 0} · Zielseite gelesen, „${visit.clickedText}“ angeklickt`;
+              } else if (visit?.reason) {
+                result.status = `GEKLICKT – Platz ${result.foundPosition || 0} · Zielseite besucht (${visit.reason})`;
+              } else if (visit?.error) {
+                result.error = visit.error;
+              }
+              await save();
+              send();
+              await randomDelay(2000, 4000);
+            }
           } else {
             result.status = `Treffer gefunden – Klick fehlgeschlagen`;
             result.error = click.reason || "Klick fehlgeschlagen";
@@ -698,7 +717,102 @@ async function runTab(tabNumber) {
   }
 }
 
-async function launchSession(target, keyword, tabCount, pagesPerTab, humanLevel, handleCookieBanner, randomUserAgent, simulateReading, clickFoundResult) {
+// Nach dem Klick auf das Google-Ergebnis: Auf der Zielseite wie ein Mensch
+// hoch und runter scrollen und – falls gewünscht – einen angegebenen
+// Button/Link (per Text oder Adressbestandteil) menschlich anklicken.
+async function postVisitTarget(tabId, delays, session) {
+  try {
+    await waitForComplete(tabId, 15000);
+    await randomDelay(delays.read[0], delays.read[1]);
+    const response = await chrome.scripting.executeScript({
+      target: { tabId },
+      args: [
+        session.postVisitScroll !== false,
+        session.postClickEnabled === true,
+        String(session.postClickText || "").trim(),
+        delays.scroll[0], delays.scroll[1],
+        delays.click[0], delays.click[1]
+      ],
+      func: async (doScroll, doClick, clickText, minScroll, maxScroll, minClick, maxClick) => {
+        const out = { scrolled: false, clicked: false, clickedText: "", url: location.href };
+        const pause = (a, b) => new Promise(r => setTimeout(r, a + Math.random() * (b - a)));
+
+        if (doScroll) {
+          const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+          if (maxScroll > 0) {
+            const steps = 4 + Math.floor(Math.random() * 4);
+            for (let i = 1; i <= steps; i++) {
+              const targetY = Math.round(maxScroll * (i / steps));
+              window.scrollTo({ top: targetY, behavior: "smooth" });
+              await pause(minScroll, maxScroll);
+              if (Math.random() < 0.35) {
+                window.scrollTo({ top: Math.max(0, targetY - 200 - Math.random() * 300), behavior: "smooth" });
+                await pause(700, 1800);
+                window.scrollTo({ top: targetY, behavior: "smooth" });
+                await pause(minScroll, maxScroll);
+              }
+            }
+            out.scrolled = true;
+          }
+        }
+
+        if (doClick && clickText) {
+          const wanted = clickText.toLowerCase();
+          const candidates = [...document.querySelectorAll("a[href], button, [role=\"button\"]")]
+            .filter(el => el.offsetParent !== null);
+          const score = el => {
+            const text = String(el.innerText || el.textContent || "").toLowerCase().trim();
+            const href = String(el.getAttribute("href") || "").toLowerCase();
+            if (text.includes(wanted)) return 3;
+            if (href.includes(wanted)) return 2;
+            return 0;
+          };
+          let best = null;
+          let bestScore = 0;
+          for (const el of candidates) {
+            const s = score(el);
+            if (s > bestScore) { best = el; bestScore = s; }
+          }
+          if (best) {
+            best.scrollIntoView({ block: "center", behavior: "smooth" });
+            await pause(400, 900);
+            const rect = best.getBoundingClientRect();
+            const startX = window.innerWidth * 0.15 + Math.random() * window.innerWidth * 0.7;
+            const startY = window.innerHeight * 0.15 + Math.random() * window.innerHeight * 0.7;
+            const endX = rect.left + rect.width / 2 + (Math.random() - 0.5) * 6;
+            const endY = rect.top + rect.height / 2 + (Math.random() - 0.5) * 6;
+            const steps = 10 + Math.floor(Math.random() * 8);
+            for (let i = 0; i <= steps; i++) {
+              const t = i / steps;
+              const ease = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
+              const x = startX + (endX - startX) * ease;
+              const y = startY + (endY - startY) * ease;
+              best.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: y, bubbles: true, cancelable: true, view: window }));
+              await pause(15, 40);
+            }
+            await pause(minClick * 0.5, maxClick * 0.5);
+            best.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, cancelable: true, view: window }));
+            await pause(30, 80);
+            best.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window }));
+            await pause(40, 120);
+            best.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, view: window }));
+            best.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
+            out.clicked = true;
+            out.clickedText = String(best.innerText || best.textContent || "").trim().slice(0, 80);
+          } else {
+            out.reason = "Kein Button/Link mit diesem Text gefunden";
+          }
+        }
+        return out;
+      }
+    });
+    return response?.[0]?.result || { error: "Kein Ergebnis von der Zielseite" };
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
+async function launchSession(target, keyword, tabCount, pagesPerTab, humanLevel, handleCookieBanner, randomUserAgent, simulateReading, clickFoundResult, postVisitScroll, postClickEnabled, postClickText) {
   if (running) return { ok: false, error: "Es läuft bereits eine Suche." };
 
   running = true;
@@ -712,6 +826,9 @@ async function launchSession(target, keyword, tabCount, pagesPerTab, humanLevel,
     randomUserAgent: randomUserAgent !== false,
     simulateReading: simulateReading !== false,
     clickFoundResult: clickFoundResult !== false,
+    postVisitScroll: postVisitScroll !== false,
+    postClickEnabled: postClickEnabled === true,
+    postClickText: String(postClickText || "").trim(),
     results: []
   };
 
@@ -728,7 +845,9 @@ async function launchSession(target, keyword, tabCount, pagesPerTab, humanLevel,
       tabCount: session.tabCount, pagesPerTab: session.pagesPerTab,
       humanLevel: session.humanLevel, handleCookieBanner: session.handleCookieBanner,
       randomUserAgent: session.randomUserAgent, simulateReading: session.simulateReading,
-      clickFoundResult: session.clickFoundResult
+      clickFoundResult: session.clickFoundResult,
+      postVisitScroll: session.postVisitScroll, postClickEnabled: session.postClickEnabled,
+      postClickText: session.postClickText
     },
     finderSession: publicSession()
   });
@@ -750,12 +869,12 @@ async function repeatLastSearch() {
   const x = await chrome.storage.local.get([SETTINGS_KEY, "finderSession"]);
   const s = x[SETTINGS_KEY] || x.finderSession;
   if (!s?.target || !s?.keyword) return { ok: false, error: "Keine gespeicherte Suche vorhanden." };
-  return launchSession(s.target, s.keyword, s.tabCount, s.pagesPerTab, s.humanLevel, s.handleCookieBanner, s.randomUserAgent, s.simulateReading, s.clickFoundResult);
+  return launchSession(s.target, s.keyword, s.tabCount, s.pagesPerTab, s.humanLevel, s.handleCookieBanner, s.randomUserAgent, s.simulateReading, s.clickFoundResult, s.postVisitScroll, s.postClickEnabled, s.postClickText);
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === "startSearch") {
-    launchSession(msg.target, msg.keyword, msg.tabCount, msg.pagesPerTab, msg.humanLevel, msg.handleCookieBanner, msg.randomUserAgent, msg.simulateReading, msg.clickFoundResult).then(sendResponse);
+    launchSession(msg.target, msg.keyword, msg.tabCount, msg.pagesPerTab, msg.humanLevel, msg.handleCookieBanner, msg.randomUserAgent, msg.simulateReading, msg.clickFoundResult, msg.postVisitScroll, msg.postClickEnabled, msg.postClickText).then(sendResponse);
     return true;
   }
   if (msg?.type === "repeatLastSearch") {

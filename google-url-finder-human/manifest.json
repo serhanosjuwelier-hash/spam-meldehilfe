@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Google URL Finder - Human Like",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Google-Suche mit menschlichem Verhalten: Mausbewegungen, natürliches Tippen, Lesepausen, Cookie-Banner-Handling.",
   "permissions": [
     "tabs",
@@ -10,10 +10,7 @@
     "activeTab"
   ],
   "host_permissions": [
-    "https://www.google.com/*",
-    "https://google.com/*",
-    "https://www.google.de/*",
-    "https://google.de/*"
+    "<all_urls>"
   ],
   "background": {
     "service_worker": "service-worker.js"

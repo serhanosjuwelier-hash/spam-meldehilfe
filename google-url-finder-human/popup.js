@@ -7,6 +7,9 @@ const handleCookieBannerEl = document.getElementById("handleCookieBanner");
 const randomUserAgentEl = document.getElementById("randomUserAgent");
 const simulateReadingEl = document.getElementById("simulateReading");
 const clickFoundResultEl = document.getElementById("clickFoundResult");
+const postVisitScrollEl = document.getElementById("postVisitScroll");
+const postClickEnabledEl = document.getElementById("postClickEnabled");
+const postClickTextEl = document.getElementById("postClickText");
 const statusEl = document.getElementById("status");
 
 const STORAGE_KEY = "googleUrlFinderHumanSettings";
@@ -21,7 +24,10 @@ function values() {
     handleCookieBanner: handleCookieBannerEl.checked,
     randomUserAgent: randomUserAgentEl.checked,
     simulateReading: simulateReadingEl.checked,
-    clickFoundResult: clickFoundResultEl.checked
+    clickFoundResult: clickFoundResultEl.checked,
+    postVisitScroll: postVisitScrollEl.checked,
+    postClickEnabled: postClickEnabledEl.checked,
+    postClickText: postClickTextEl.value.trim()
   };
 }
 
@@ -43,9 +49,12 @@ async function loadSettings() {
   randomUserAgentEl.checked = s.randomUserAgent !== false;
   simulateReadingEl.checked = s.simulateReading !== false;
   clickFoundResultEl.checked = s.clickFoundResult !== false;
+  postVisitScrollEl.checked = s.postVisitScroll !== false;
+  postClickEnabledEl.checked = s.postClickEnabled === true;
+  postClickTextEl.value = s.postClickText || "";
 }
 
-[targetEl, keywordEl, tabsEl, pagesEl, humanLevelEl, handleCookieBannerEl, randomUserAgentEl, simulateReadingEl, clickFoundResultEl].forEach(el => {
+[targetEl, keywordEl, tabsEl, pagesEl, humanLevelEl, handleCookieBannerEl, randomUserAgentEl, simulateReadingEl, clickFoundResultEl, postVisitScrollEl, postClickEnabledEl, postClickTextEl].forEach(el => {
   el.addEventListener("input", () => {
     saveSettings().catch(() => {});
   });
@@ -102,6 +111,9 @@ document.getElementById("clear").onclick = async () => {
   randomUserAgentEl.checked = true;
   simulateReadingEl.checked = true;
   clickFoundResultEl.checked = true;
+  postVisitScrollEl.checked = true;
+  postClickEnabledEl.checked = false;
+  postClickTextEl.value = "";
   await chrome.storage.local.remove([STORAGE_KEY, "finderSession"]);
   statusEl.textContent = "Eingaben gelöscht.";
 };
