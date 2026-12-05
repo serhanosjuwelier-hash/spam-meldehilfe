@@ -31,7 +31,7 @@
       *{box-sizing:border-box}.panel{width:410px;max-height:90vh;overflow:auto;background:#202124;color:#f1f3f4;border:1px solid #5f6368;border-radius:12px;box-shadow:0 6px 28px #0008;font:13px/1.45 Arial,sans-serif}.head{display:flex;align-items:center;justify-content:space-between;padding:11px 13px;background:#303134;position:sticky;top:0;z-index:2}.head strong{font-size:14px}.hide{color:#fff;background:transparent;border:0;font-size:19px;cursor:pointer}.body{padding:12px}label{display:block;margin:9px 0 4px;color:#bdc1c6;font-weight:600}input,textarea,select{width:100%;padding:8px;border:1px solid #5f6368;border-radius:6px;background:#303134;color:#fff;font:13px Arial,sans-serif}textarea{resize:vertical;min-height:62px}#urls{min-height:115px}#report{min-height:75px}#details{min-height:58px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:11px}button.action{border:0;border-radius:6px;padding:10px 8px;cursor:pointer;font-weight:700;color:#fff;background:#1a73e8}button.secondary{background:#5f6368}button.danger{background:#a50e0e}button:disabled{opacity:.45;cursor:not-allowed}.status{padding:9px;margin:10px 0 0;background:#303134;border-left:3px solid #8ab4f8;border-radius:4px;white-space:pre-wrap}.status.warn{border-left-color:#fbbc04}.status.error{border-left-color:#ea4335}.progress{color:#bdc1c6;margin-top:7px}.hint{color:#bdc1c6;font-size:11px;margin-top:8px}.mini{font-size:11px;color:#bdc1c6;font-weight:400}.step{padding:8px;border-radius:6px;background:#263238;color:#cfe8ff;margin-top:8px}.counter{float:right;color:#bdc1c6;font-size:11px}
     </style>
     <section class="panel">
-      <header class="head"><strong>Google – Spam-Meldehilfe v1.9.7</strong><button class="hide" id="hide" title="Panel einklappen">−</button></header>
+      <header class="head"><strong>Google – Spam-Meldehilfe v1.9.8</strong><button class="hide" id="hide" title="Panel einklappen">−</button></header>
       <div class="body">
         <label for="brand">Marke / Firmenname (optional)</label><input id="brand" type="text" placeholder="z. B. Serhano’s Juwelier">
         <label for="ownedSite">Eigene Website / Domain (optional)</label><input id="ownedSite" type="text" placeholder="z. B. https://serhanos.com">
@@ -479,6 +479,7 @@
       return { ok:false, kind:'warn', message:`Meldungstext eingetragen (${report.length}/${max} Zeichen).${queryNote} Achtung: Die URLs dieses Berichts wurden nicht von der Erweiterung eingetragen. Der Stapel kann deshalb nicht als erledigt bestätigt werden. Bitte auf Google zurück zu Schritt 1 gehen und „Automatisch vorbereiten“ dort starten.` };
     }
     state.phase = 'await_manual_submit';
+    autoSendDoneForBatch = false;
     await persist();
     return { ok:true, kind:'warn', message:`Meldungstext in „Weitere Informationen“ eingetragen (${report.length}/${max} Zeichen).${queryNote}${ownedNote} Bitte Inhalt kontrollieren, CAPTCHA selbst lösen und die Meldung selbst absenden. Die Automatik stoppt vor „Senden“.` };
   }
@@ -620,6 +621,7 @@
     state.paused = false;
     state.captchaDetected = false;
     state.autoResume = false;
+    autoSendDoneForBatch = false;
     $('pause').textContent = 'Pause';
     if (!(await save())) return;
     setStatus(`${list.length} eindeutige URLs geladen. Erster Stapel: ${state.pendingCount}. Klicke jetzt „Automatisch vorbereiten“.`);
@@ -751,6 +753,8 @@
     }
   }
   let autoSendBusy = false;
+  let autoSendDoneForBatch = false;
+  let autoConfirmBusy = false;
   // Wie in der früheren funktionierenden Fassung: Der Senden-Knopf kann auch
   // ein span oder a sein – deshalb werden alle drei Elementtypen durchsucht.
   const findSendButton = () =>
@@ -759,7 +763,7 @@
       .find(el => (el.innerText || '').toLowerCase().includes('senden'));
   async function autoSendWhenReady() {
     if (!state.autosend || state.phase !== 'await_manual_submit' || autoSendBusy || state.paused) return;
-    if (submitErrorShown) return;
+    if (submitErrorShown || autoSendDoneForBatch) return;
     if (captchaVisible()) return;
     if (!findSendButton()) return;
     autoSendBusy = true;
@@ -774,9 +778,35 @@
       await sleep(300);
       send.click();
     }
+    autoSendDoneForBatch = true;
     autoSendBusy = false;
-    setStatus('„Senden“ wurde automatisch geklickt. Erscheint „Fehler beim Einreichen“, warte 10–15 Minuten und sende erneut. Nach Googles Bestätigung „Abgeschickt – nächsten Stapel freigeben“ drücken.', 'warn');
+    setStatus('„Senden“ wurde automatisch geklickt. Es wird auf die Bestätigung von Google gewartet …', 'warn');
   }
 
-  setInterval(() => { if (captchaVisible()) pauseForCaptcha(); detectSubmitError(); autoSendWhenReady(); }, 1200);
+  // Nach Googles Bestätigung („Fertig“-Knopf oder Erfolgsmeldung) den Stapel
+  // automatisch als erledigt werten und den nächsten Bericht vorbereiten.
+  async function autoConfirmAfterSend() {
+    if (!state.autosend || !autoSendDoneForBatch || autoSendBusy || autoConfirmBusy || state.paused) return;
+    if (state.phase !== 'await_manual_submit') return;
+    const fBtn = [...document.querySelectorAll('button, span, a')]
+      .filter(el => !inPanel(el) && visible(el))
+      .find(el => (el.innerText || '').toLowerCase().includes('fertig'));
+    const success = /meldung (wurde )?(gesendet|eingereicht|übermittelt)|danke für deine meldung|report (has been )?submitted|thank you for (your )?(report|submission)/i.test(norm(document.body?.innerText || ''));
+    if (!fBtn && !success) return;
+    autoConfirmBusy = true;
+    if (fBtn) { clickElement(fBtn); await sleep(1500); }
+    state.index = Math.min(state.urls.length, state.index + state.pendingCount);
+    state.pendingCount = 0;
+    state.phase = state.index >= state.urls.length ? 'complete' : 'ready';
+    state.autoResume = state.phase === 'ready' && !state.paused;
+    await persist();
+    if (state.phase === 'complete') {
+      setStatus('Alle URLs dieser Liste sind bearbeitet.', '');
+      return;
+    }
+    setStatus('Meldung erfolgreich. Nächster Stapel wird vorbereitet …');
+    location.assign(location.origin + location.pathname + location.search);
+  }
+
+  setInterval(() => { if (captchaVisible()) pauseForCaptcha(); detectSubmitError(); autoSendWhenReady(); autoConfirmAfterSend(); }, 1200);
 })();
