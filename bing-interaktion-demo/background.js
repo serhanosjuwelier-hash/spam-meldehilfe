@@ -88,7 +88,7 @@ async function handleLoadedTab(tabId, url) {
       stage: 'scrolling',
       message: `Durchlauf ${state.completedRuns + 1} von ${state.totalRuns}: Suchergebnisse sind geladen – Demo-Scroll startet.`
     });
-    const delivered = await sendToTabWhenReady(tabId, { action: 'scrollResults' });
+    const delivered = await sendToTabWhenReady(tabId, { action: 'scrollResults', clickLink: state.clickLink });
     if (!delivered) {
       await failRun('Die Ergebnisseite wurde geöffnet, aber das Bing-Skript konnte dort nicht starten. Bitte die Erweiterung neu laden.');
     }
@@ -102,7 +102,7 @@ async function handleLoadedTab(tabId, url) {
       stage: 'scrolling',
       message: `Durchlauf ${state.completedRuns + 1} von ${state.totalRuns}: Ergebnisseite erkannt – Demo-Scroll startet.`
     });
-    const delivered = await sendToTabWhenReady(tabId, { action: 'scrollResults' });
+    const delivered = await sendToTabWhenReady(tabId, { action: 'scrollResults', clickLink: state.clickLink });
     if (!delivered) await failRun('Die Ergebnisseite wurde erkannt, aber das Scroll-Skript konnte nicht starten.');
   }
 }
@@ -164,11 +164,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const totalRuns = Math.max(1, Math.min(MAX_RUNS, Number.parseInt(message.totalRuns, 10) || 1));
       const requestedInterval = Number.parseInt(message.intervalSeconds, 10) || 30;
       const intervalSeconds = Math.max(MIN_INTERVAL_SECONDS, Math.min(3600, requestedInterval));
+      const clickLink = String(message.clickLink || '').trim().slice(0, 200);
 
       await chrome.alarms.clear(NEXT_RUN_ALARM);
       const tab = await chrome.tabs.create({ url: 'https://www.bing.com/', active: true });
       const state = await setState({
-        status: 'running', stage: 'home', term, totalRuns, intervalSeconds,
+        status: 'running', stage: 'home', term, totalRuns, intervalSeconds, clickLink,
         completedRuns: 0, tabId: tab.id, nextRunAt: null,
         message: `Bing wird geöffnet: 0 von ${totalRuns} Durchläufen abgeschlossen.`,
         startedAt: Date.now()

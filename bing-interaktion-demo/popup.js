@@ -1,4 +1,5 @@
 const termInput = document.getElementById('term');
+const clickLinkInput = document.getElementById('clickLink');
 const totalInput = document.getElementById('total');
 const gapAmountInput = document.getElementById('gapAmount');
 const gapUnitInput = document.getElementById('gapUnit');
@@ -65,8 +66,9 @@ function updatePauseBounds() {
 
 async function loadSettings() {
   try {
-    const saved = await chrome.storage.local.get(['bingDemoTerm', 'bingDemoTotalRuns', 'bingDemoIntervalSeconds', 'bingInteractionDemoState']);
+    const saved = await chrome.storage.local.get(['bingDemoTerm', 'bingDemoClickLink', 'bingDemoTotalRuns', 'bingDemoIntervalSeconds', 'bingInteractionDemoState']);
     if (saved.bingDemoTerm) termInput.value = saved.bingDemoTerm;
+    if (saved.bingDemoClickLink) clickLinkInput.value = saved.bingDemoClickLink;
     if (saved.bingDemoTotalRuns) totalInput.value = String(saved.bingDemoTotalRuns);
     if (saved.bingDemoIntervalSeconds) setPauseControlsFromSeconds(saved.bingDemoIntervalSeconds);
     if (saved.bingInteractionDemoState) render(saved.bingInteractionDemoState);
@@ -78,6 +80,7 @@ async function loadSettings() {
 
 startButton.addEventListener('click', async () => {
   const term = termInput.value.trim();
+  const clickLink = clickLinkInput.value.trim();
   const totalRuns = Math.max(1, Math.min(10, Number.parseInt(totalInput.value, 10) || 1));
   updatePauseBounds();
   const pauseAmount = Number.parseInt(gapAmountInput.value, 10) || 30;
@@ -92,10 +95,11 @@ startButton.addEventListener('click', async () => {
   totalInput.value = String(totalRuns);
   await chrome.storage.local.set({
     bingDemoTerm: term,
+    bingDemoClickLink: clickLink,
     bingDemoTotalRuns: totalRuns,
     bingDemoIntervalSeconds: intervalSeconds
   });
-  void send('popup:start', { term, totalRuns, intervalSeconds });
+  void send('popup:start', { term, totalRuns, intervalSeconds, clickLink });
 });
 
 pauseButton.addEventListener('click', () => void send('popup:pause'));

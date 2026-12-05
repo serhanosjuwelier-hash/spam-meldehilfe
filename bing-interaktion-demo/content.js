@@ -209,7 +209,22 @@
     }
   }
 
-  async function scrollResults() {
+  function findMatchingLink(match) {
+    const needle = String(match || '').toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/^www\./, '')
+      .replace(/\/+$/, '');
+    if (!needle) return null;
+    return [...document.querySelectorAll('a[href]')].find(a => {
+      if (a.offsetParent === null && a.getClientRects().length === 0) return false;
+      const href = String(a.href || '').toLowerCase()
+        .replace(/^https?:\/\//, '')
+        .replace(/^www\./, '');
+      return href.includes(needle);
+    }) || null;
+  }
+
+  async function scrollResults(clickLinkText = '') {
     if (activeRun) return;
     activeRun = true;
     stopped = false;
@@ -234,6 +249,19 @@
         await humanSleep(950, 2300);
       }
       await humanSleep(700, 1600);
+
+      if (clickLinkText) {
+        const link = findMatchingLink(clickLinkText);
+        if (link) {
+          // Mark the run as finished before navigating away, so the next run
+          // is scheduled even though the click changes the page.
+          await chrome.runtime.sendMessage({ type: 'demo:finished' });
+          await humanSleep(1500, 3500);
+          await clickElement(link);
+          return;
+        }
+      }
+
       await chrome.runtime.sendMessage({ type: 'demo:finished' });
     } catch (error) {
       if (!stopped) await chrome.runtime.sendMessage({ type: 'demo:error', message: error.message });
@@ -244,7 +272,7 @@
 
   chrome.runtime.onMessage.addListener(message => {
     if (message.action === 'startSearch') void typeSearch(String(message.term || ''));
-    if (message.action === 'scrollResults') void scrollResults();
+    if (message.action === 'scrollResults') void scrollResults(String(message.clickLink || ''));
     if (message.action === 'pause') paused = true;
     if (message.action === 'resume') paused = false;
     if (message.action === 'stop') {

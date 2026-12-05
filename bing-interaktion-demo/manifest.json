@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Bing Interaktions-Demo",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Transparente Bing-Demo mit einstellbarer Pause von 10 Sekunden bis 60 Minuten.",
   "permissions": [
     "storage",
