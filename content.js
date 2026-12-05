@@ -31,7 +31,7 @@
       *{box-sizing:border-box}.panel{width:410px;max-height:90vh;overflow:auto;background:#202124;color:#f1f3f4;border:1px solid #5f6368;border-radius:12px;box-shadow:0 6px 28px #0008;font:13px/1.45 Arial,sans-serif}.head{display:flex;align-items:center;justify-content:space-between;padding:11px 13px;background:#303134;position:sticky;top:0;z-index:2}.head strong{font-size:14px}.hide{color:#fff;background:transparent;border:0;font-size:19px;cursor:pointer}.body{padding:12px}label{display:block;margin:9px 0 4px;color:#bdc1c6;font-weight:600}input,textarea,select{width:100%;padding:8px;border:1px solid #5f6368;border-radius:6px;background:#303134;color:#fff;font:13px Arial,sans-serif}textarea{resize:vertical;min-height:62px}#urls{min-height:115px}#report{min-height:75px}#details{min-height:58px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:11px}button.action{border:0;border-radius:6px;padding:10px 8px;cursor:pointer;font-weight:700;color:#fff;background:#1a73e8}button.secondary{background:#5f6368}button.danger{background:#a50e0e}button:disabled{opacity:.45;cursor:not-allowed}.status{padding:9px;margin:10px 0 0;background:#303134;border-left:3px solid #8ab4f8;border-radius:4px;white-space:pre-wrap}.status.warn{border-left-color:#fbbc04}.status.error{border-left-color:#ea4335}.progress{color:#bdc1c6;margin-top:7px}.hint{color:#bdc1c6;font-size:11px;margin-top:8px}.mini{font-size:11px;color:#bdc1c6;font-weight:400}.step{padding:8px;border-radius:6px;background:#263238;color:#cfe8ff;margin-top:8px}.counter{float:right;color:#bdc1c6;font-size:11px}
     </style>
     <section class="panel">
-      <header class="head"><strong>Google – Spam-Meldehilfe v2.0.0</strong><button class="hide" id="hide" title="Panel einklappen">−</button></header>
+      <header class="head"><strong>Google – Spam-Meldehilfe v2.1.0 (menschlicher Modus)</strong><button class="hide" id="hide" title="Panel einklappen">−</button></header>
       <div class="body">
         <label for="brand">Marke / Firmenname (optional)</label><input id="brand" type="text" placeholder="z. B. Serhano’s Juwelier">
         <label for="ownedSite">Eigene Website / Domain (optional)</label><input id="ownedSite" type="text" placeholder="z. B. https://serhanos.com">
@@ -146,12 +146,25 @@
     return ok;
   }
 
-  // Ein einzelner nativer DOM-Klick vermeidet mehrfach ausgelöste Handler.
+  // Ein menschlicher Klick: Maus kommt mit leichtem Versatz an, Hover, Druck,
+  // Loslassen – wie in der „Human Like“-Vorlage.
   function clickElement(el) {
     if (!el) return false;
     try {
       el.scrollIntoView({ block: 'center', inline: 'nearest' });
-      el.click();
+      const rect = el.getBoundingClientRect();
+      const opts = {
+        bubbles: true,
+        cancelable: true,
+        view: window,
+        clientX: rect.left + rect.width / 2 + (Math.random() - 0.5) * Math.min(12, rect.width / 3),
+        clientY: rect.top + rect.height / 2 + (Math.random() - 0.5) * Math.min(12, rect.height / 3)
+      };
+      el.dispatchEvent(new MouseEvent('mouseover', opts));
+      el.dispatchEvent(new MouseEvent('mouseenter', opts));
+      el.dispatchEvent(new MouseEvent('mousedown', opts));
+      el.dispatchEvent(new MouseEvent('mouseup', opts));
+      el.dispatchEvent(new MouseEvent('click', opts));
       return true;
     } catch (_) { return false; }
   }
@@ -222,7 +235,7 @@
     const targets = [choice.label, choice.control, choice.textElement].filter((el, i, all) => el && all.indexOf(el) === i);
     for (const target of targets) {
       clickElement(target);
-      await sleep(300);
+      await humanSleep(250, 600);
       if (isSelected(choice) === true) return true;
     }
     return isSelected(choice);
@@ -295,24 +308,55 @@
   // Trägt einen Wert so ein, wie es eine echte Eingabe täte: zuerst über den
   // Bearbeitungsbefehl des Browsers (löst echte Eingabeereignisse aus), ersatzweise
   // über den nativen Setter. Gibt nur dann true zurück, wenn der Wert wirklich im Feld steht.
+  // Zufällige Wartezeiten statt fester Sekunden – wie ein Mensch, der liest
+  // und klickt, mal schneller, mal langsamer.
+  const humanSleep = (minMs, maxMs) => sleep(minMs + Math.random() * ((maxMs || minMs * 1.6) - minMs));
+
+  // Tippt Zeichen für Zeichen mit unregelmäßigem Rhythmus, gelegentlichem
+  // Vertipper und Korrektur – wie die „Human Like“-Vorlage.
+  async function typeLikeHuman(el, value) {
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+    const setValue = v => { if (setter) setter.call(el, v); else el.value = v; };
+    el.focus();
+    await humanSleep(120, 350);
+    setValue('');
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'deleteContentBackward' }));
+    let typed = '';
+    for (const ch of value) {
+      if (Math.random() < 0.02 && ch !== ' ') {
+        const wrong = String.fromCharCode(ch.charCodeAt(0) + (Math.random() > 0.5 ? 1 : -1));
+        typed += wrong;
+        setValue(typed);
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: wrong }));
+        await humanSleep(150, 350);
+        typed = typed.slice(0, -1);
+        setValue(typed);
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'deleteContentBackward' }));
+        await humanSleep(80, 200);
+      }
+      typed += ch;
+      setValue(typed);
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: ch }));
+      await humanSleep(30, 110);
+    }
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    await humanSleep(80, 200);
+  }
+
   async function setFieldValue(el, value) {
     if (!el || typeof value !== 'string') return false;
     const read = () => (el.isContentEditable ? el.textContent : el.value);
     el.scrollIntoView({ block: 'center', inline: 'nearest' });
-    el.focus();
     if (el.isContentEditable) {
+      el.focus();
       el.textContent = value;
       el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: value }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      await sleep(60);
     } else {
-      let inserted = false;
-      try {
-        el.select();
-        inserted = value !== '' && document.execCommand('insertText', false, value) && read() === value;
-      } catch (_) { inserted = false; }
-      if (!inserted) setNativeValue(el, value);
+      await typeLikeHuman(el, value);
     }
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-    await sleep(60);
     el.blur();
     await sleep(60);
     return el.isConnected && read() === value;
@@ -411,6 +455,8 @@
     if (fields.length < batch.length) return { ok:false, message:`Google zeigt ${fields.length} URL-Feld(er), gebraucht werden ${batch.length}. Stapelgröße reduzieren oder fehlende Felder manuell ergänzen.` };
     for (let i = 0; i < batch.length; i++) {
       // Felder jedes Mal neu ermitteln: Google kann sie nach einer Eingabe neu aufbauen.
+      // Zwischen den Feldern eine kleine menschliche Pause.
+      await humanSleep(300, 900);
       const field = findUrlFields()[i];
       if (!field || !(await setFieldValue(field, batch[i]))) {
         return { ok:false, message:`URL ${i + 1} konnte nicht zuverlässig in das Google-Feld übernommen werden. Bitte dieses Feld manuell prüfen; der Fortschritt wurde nicht erhöht.` };
@@ -428,7 +474,7 @@
 
   async function fillReport() {
     // Kurz warten, damit Schritt 2/2 stabil sichtbar ist, bevor geschrieben wird.
-    await sleep(2000);
+    await humanSleep(1500, 3200);
     const { query, additional, required } = findReportFields();
     // In Googles aktuellem Formular heißt das Textfeld
     // „Gibt es noch etwas, das wir wissen sollten?“.
@@ -463,7 +509,7 @@
         (el.required || el.getAttribute('aria-required') === 'true' || /linkkauf/i.test(labelInfo(el))));
       for (const el of empties) {
         await setFieldValue(el, owned);
-        await sleep(600);
+        await humanSleep(500, 1000);
         const rejected = el.getAttribute('aria-invalid') === 'true' ||
           (typeof el.checkValidity === 'function' && !el.checkValidity());
         if (rejected) {
@@ -502,8 +548,9 @@
       return { ok:false, kind:'warn', message:'Das Google-Meldeformular wurde auf dieser Seite nicht erkannt. Es wurde nichts verändert. Bitte prüfe, ob du angemeldet bist und das Formular „Spam melden“ sichtbar ist.' };
     }
 
-    // Kurz warten, damit Google das Formular vollständig aufgebaut hat.
-    await sleep(2500);
+    // Kurz warten, damit Google das Formular vollständig aufgebaut hat – jede
+    // Runde mit etwas anderer Dauer.
+    await humanSleep(2000, 4000);
 
     let urlsFilled = false;
     let categoryChosen = false;
@@ -736,7 +783,7 @@
     }
     if (resume) {
       setStatus('Neuer Bericht geöffnet. Kurze Pause, dann wird automatisch vorbereitet …');
-      await sleep(5000);
+      await humanSleep(4000, 7000);
       autoPrepare();
     }
   })();
@@ -768,14 +815,14 @@
     if (!findSendButton()) return;
     autoSendBusy = true;
     setStatus('Automatik: „Senden“ wird in einigen Sekunden geklickt. Solltest du noch etwas ändern wollen, jetzt tun.', 'warn');
-    await sleep(6000);
+    await humanSleep(5000, 9000);
     if (state.paused || captchaVisible() || submitErrorShown) { autoSendBusy = false; return; }
     const send = findSendButton();
     if (send) {
       if (document.activeElement && typeof document.activeElement.blur === 'function') {
         document.activeElement.blur();
       }
-      await sleep(300);
+      await humanSleep(250, 600);
       send.click();
     }
     autoSendDoneForBatch = true;
