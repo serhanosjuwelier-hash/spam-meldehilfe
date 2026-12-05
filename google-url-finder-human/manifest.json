@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Google URL Finder - Human Like",
+  "version": "2.0.0",
+  "description": "Google-Suche mit menschlichem Verhalten: Mausbewegungen, natürliches Tippen, Lesepausen, Cookie-Banner-Handling.",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://www.google.com/*",
+    "https://google.com/*",
+    "https://www.google.de/*",
+    "https://google.de/*"
+  ],
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "action": {
+    "default_title": "Google URL Finder Human v2",
+    "default_popup": "popup.html"
+  },
+  "web_accessible_resources": [{
+    "resources": ["inject.js"],
+    "matches": ["https://www.google.com/*", "https://www.google.de/*"]
+  }]
+}

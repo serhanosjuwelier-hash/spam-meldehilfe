@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Google URL Finder Human v2</title>
+<style>
+body{font:14px Arial,sans-serif;width:620px;margin:16px;color:#222}
+h2{margin:0 0 8px}
+label{display:block;font-weight:bold;margin:11px 0 5px}
+input,select{font:inherit;width:100%;box-sizing:border-box;padding:8px}
+button{font:inherit;padding:8px 12px;margin:9px 6px 0 0;cursor:pointer}
+.note{font-size:12px;color:#666;line-height:1.45;margin-top:12px}
+#status{margin-top:12px;color:#555;min-height:18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.primary{background:#1a73e8;color:#fff;border:none;border-radius:4px}
+.secondary{background:#eee;border:1px solid #ccc;border-radius:4px}
+.danger{background:#d93025;color:#fff;border:none;border-radius:4px}
+.section{margin-top:16px;padding-top:16px;border-top:1px solid #eee}
+.checkbox-label{display:flex;align-items:center;gap:8px;font-weight:normal;margin:8px 0}
+.checkbox-label input{width:auto}
+</style>
+</head>
+<body>
+<h2>Google URL Finder Human v2</h2>
+
+<p>Menschliche Google-Suche mit Mausbewegungen, natürlichem Tippen & Lesepausen.</p>
+
+<label>Ziel-URL oder Domain</label>
+<input id="target" placeholder="https://serhanos.de">
+
+<label>Suchbegriff</label>
+<input id="keyword" placeholder="serhanos hannover">
+
+<div class="grid">
+  <div>
+    <label>Anzahl Google-Tabs</label>
+    <input id="tabs" type="number" min="1" max="50" value="3">
+  </div>
+  <div>
+    <label>Google-Seiten je Tab</label>
+    <input id="pages" type="number" min="1" max="10" value="3">
+  </div>
+</div>
+
+<div class="section">
+  <label>Menschlichkeits-Level</label>
+  <select id="humanLevel">
+    <option value="high">Hoch (sehr natürlich, langsamer)</option>
+    <option value="medium" selected>Mittel (ausgewogen)</option>
+    <option value="low">Niedrig (schneller, aber menschlich)</option>
+  </select>
+</div>
+
+<div class="section">
+  <div class="checkbox-label">
+    <input type="checkbox" id="handleCookieBanner" checked>
+    <label for="handleCookieBanner">Cookie-Banner automatisch wegklicken</label>
+  </div>
+  <div class="checkbox-label">
+    <input type="checkbox" id="randomUserAgent" checked>
+    <label for="randomUserAgent">User-Agent rotieren (pro Tab)</label>
+  </div>
+  <div class="checkbox-label">
+    <input type="checkbox" id="simulateReading" checked>
+    <label for="simulateReading">Lesepausen simulieren (Maus still, dann bewegen)</label>
+  </div>
+  <div class="checkbox-label">
+    <input type="checkbox" id="clickFoundResult" checked>
+    <label for="clickFoundResult">Gefundenes Ergebnis anklicken (wie Mensch)</label>
+  </div>
+</div>
+
+<button id="start" class="primary">Suche starten</button>
+<button id="again" class="secondary">Erneut suchen</button>
+<button id="stop" class="danger">Stopp</button>
+<button id="clear" class="secondary">Leeren</button>
+
+<div id="status"></div>
+
+<div class="note">
+Eingaben werden automatisch gespeichert. „Erneut suchen“ startet denselben Test mit denselben Einstellungen.
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>

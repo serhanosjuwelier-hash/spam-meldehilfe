@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Google URL Finder Human – Vergleich</title>
+<style>
+body{font:14px Arial,sans-serif;margin:20px;background:#fafafa;color:#222}
+h1{font-size:22px;margin-bottom:5px}
+.info{color:#555;margin-bottom:12px;line-height:1.45}
+button{padding:8px 12px;margin:0 6px 8px 0;cursor:pointer}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{border:1px solid #ddd;padding:8px;vertical-align:top;text-align:left}
+th{background:#eee}
+.url{word-break:break-all;font-family:monospace;font-size:12px}
+.ok{color:#087f23;font-weight:bold}.run{color:#996c00}.err{color:#b00020}
+.small{font-size:12px;color:#666}
+.primary{background:#1a73e8;color:#fff;border:none;border-radius:4px}
+.secondary{background:#eee;border:1px solid #ccc;border-radius:4px}
+.danger{background:#d93025;color:#fff;border:none;border-radius:4px}
+.progress{height:4px;background:#e0e0e0;border-radius:2px;overflow:hidden;margin:4px 0}
+.progress-bar{height:100%;background:#1a73e8;transition:width 0.3s}
+</style>
+</head>
+<body>
+<h1>Google URL Finder Human – Vergleich</h1>
+<div id="info" class="info">Warte auf Start…</div>
+
+<button id="stop" class="danger">Suche stoppen</button>
+<button id="again" class="secondary">Erneut suchen</button>
+<button id="copy" class="secondary">Gefundene URLs kopieren</button>
+<button id="clear" class="secondary">Ergebnisse löschen</button>
+
+<table>
+<thead>
+<tr>
+<th>Google-Tab</th>
+<th>Seiten geprüft</th>
+<th>Ziel gefunden</th>
+<th>Gefundene URL</th>
+<th>Google-Platz</th>
+<th>Treffer auf Seite</th>
+<th>Treffer-Details</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody id="rows"></tbody>
+</table>
+
+<script src="results.js"></script>
+</body>
+</html>
