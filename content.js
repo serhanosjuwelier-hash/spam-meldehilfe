@@ -31,7 +31,7 @@
       *{box-sizing:border-box}.panel{width:410px;max-height:90vh;overflow:auto;background:#202124;color:#f1f3f4;border:1px solid #5f6368;border-radius:12px;box-shadow:0 6px 28px #0008;font:13px/1.45 Arial,sans-serif}.head{display:flex;align-items:center;justify-content:space-between;padding:11px 13px;background:#303134;position:sticky;top:0;z-index:2}.head strong{font-size:14px}.hide{color:#fff;background:transparent;border:0;font-size:19px;cursor:pointer}.body{padding:12px}label{display:block;margin:9px 0 4px;color:#bdc1c6;font-weight:600}input,textarea,select{width:100%;padding:8px;border:1px solid #5f6368;border-radius:6px;background:#303134;color:#fff;font:13px Arial,sans-serif}textarea{resize:vertical;min-height:62px}#urls{min-height:115px}#report{min-height:75px}#details{min-height:58px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:11px}button.action{border:0;border-radius:6px;padding:10px 8px;cursor:pointer;font-weight:700;color:#fff;background:#1a73e8}button.secondary{background:#5f6368}button.danger{background:#a50e0e}button:disabled{opacity:.45;cursor:not-allowed}.status{padding:9px;margin:10px 0 0;background:#303134;border-left:3px solid #8ab4f8;border-radius:4px;white-space:pre-wrap}.status.warn{border-left-color:#fbbc04}.status.error{border-left-color:#ea4335}.progress{color:#bdc1c6;margin-top:7px}.hint{color:#bdc1c6;font-size:11px;margin-top:8px}.mini{font-size:11px;color:#bdc1c6;font-weight:400}.step{padding:8px;border-radius:6px;background:#263238;color:#cfe8ff;margin-top:8px}.counter{float:right;color:#bdc1c6;font-size:11px}
     </style>
     <section class="panel">
-      <header class="head"><strong>Google – Spam-Meldehilfe v2.1.0 (menschlicher Modus)</strong><button class="hide" id="hide" title="Panel einklappen">−</button></header>
+      <header class="head"><strong>Google – Spam-Meldehilfe v2.2.0 (echt menschlich)</strong><button class="hide" id="hide" title="Panel einklappen">−</button></header>
       <div class="body">
         <label for="brand">Marke / Firmenname (optional)</label><input id="brand" type="text" placeholder="z. B. Serhano’s Juwelier">
         <label for="ownedSite">Eigene Website / Domain (optional)</label><input id="ownedSite" type="text" placeholder="z. B. https://serhanos.com">
@@ -146,12 +146,39 @@
     return ok;
   }
 
-  // Ein menschlicher Klick: Maus kommt mit leichtem Versatz an, Hover, Druck,
-  // Loslassen – wie in der „Human Like“-Vorlage.
-  function clickElement(el) {
-    if (!el) return false;
+  // Führt die Maus in einer natürlichen Bezier-Kurve zum Element – mit vielen
+  // kleinen Zwischenbewegungen, wie in der „Human Like“-Vorlage.
+  async function humanMouseMove(el) {
+    try {
+      const rect = el.getBoundingClientRect();
+      const endX = rect.left + rect.width / 2 + (Math.random() - 0.5) * 8;
+      const endY = rect.top + rect.height / 2 + (Math.random() - 0.5) * 8;
+      const startX = window.innerWidth * 0.15 + Math.random() * window.innerWidth * 0.7;
+      const startY = window.innerHeight * 0.15 + Math.random() * window.innerHeight * 0.7;
+      const cp1x = startX + (endX - startX) * (0.3 + Math.random() * 0.4);
+      const cp1y = startY + (endY - startY) * (0.3 + Math.random() * 0.4);
+      const cp2x = startX + (endX - startX) * (0.6 + Math.random() * 0.3);
+      const cp2y = startY + (endY - startY) * (0.6 + Math.random() * 0.3);
+      const steps = 15 + Math.floor(Math.random() * 10);
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const u = 1 - t;
+        const x = u * u * u * startX + 3 * u * u * t * cp1x + 3 * u * t * t * cp2x + t * t * t * endX;
+        const y = u * u * u * startY + 3 * u * u * t * cp1y + 3 * u * t * t * cp2y + t * t * t * endY;
+        el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y }));
+        await sleep(10 + Math.random() * 25);
+      }
+    } catch (_) {}
+  }
+
+  // Ein menschlicher Klick: Maus fährt in einer Kurve hin, Hover, kurz Pause,
+  // Druck, Loslassen, kurz Pause – kein harter Bot-Klick.
+  async function clickElement(el) {
+    if (!el) return;
     try {
       el.scrollIntoView({ block: 'center', inline: 'nearest' });
+      await humanMouseMove(el);
+      await sleep(80 + Math.random() * 180);
       const rect = el.getBoundingClientRect();
       const opts = {
         bubbles: true,
@@ -161,12 +188,15 @@
         clientY: rect.top + rect.height / 2 + (Math.random() - 0.5) * Math.min(12, rect.height / 3)
       };
       el.dispatchEvent(new MouseEvent('mouseover', opts));
+      await sleep(30 + Math.random() * 50);
       el.dispatchEvent(new MouseEvent('mouseenter', opts));
+      await sleep(20 + Math.random() * 40);
       el.dispatchEvent(new MouseEvent('mousedown', opts));
+      await sleep(40 + Math.random() * 90);
       el.dispatchEvent(new MouseEvent('mouseup', opts));
       el.dispatchEvent(new MouseEvent('click', opts));
-      return true;
-    } catch (_) { return false; }
+      await sleep(100 + Math.random() * 200);
+    } catch (_) {}
   }
 
   // ---------- Kategorie ----------
@@ -338,7 +368,17 @@
       typed += ch;
       setValue(typed);
       el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: ch }));
-      await humanSleep(30, 110);
+      // An Wortenden und Satzzeichen hält die Hand kurz inne, ab und zu denkst
+      // du kurz nach.
+      if (/[.!?:;]/.test(ch)) {
+        await humanSleep(120, 320);
+      } else if (ch === ' ') {
+        await humanSleep(60, 200);
+      } else if (Math.random() < 0.03) {
+        await humanSleep(300, 800);
+      } else {
+        await humanSleep(30, 110);
+      }
     }
     el.dispatchEvent(new Event('change', { bubbles: true }));
     await humanSleep(80, 200);
@@ -823,7 +863,7 @@
         document.activeElement.blur();
       }
       await humanSleep(250, 600);
-      send.click();
+      await clickElement(send);
     }
     autoSendDoneForBatch = true;
     autoSendBusy = false;
