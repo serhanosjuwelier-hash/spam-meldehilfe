@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Google URL Finder - Human Like",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Google-Suche mit menschlichem Verhalten: Mausbewegungen, natürliches Tippen, Lesepausen, Cookie-Banner-Handling.",
   "permissions": [
     "tabs",
