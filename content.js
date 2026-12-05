@@ -31,7 +31,7 @@
       *{box-sizing:border-box}.panel{width:410px;max-height:90vh;overflow:auto;background:#202124;color:#f1f3f4;border:1px solid #5f6368;border-radius:12px;box-shadow:0 6px 28px #0008;font:13px/1.45 Arial,sans-serif}.head{display:flex;align-items:center;justify-content:space-between;padding:11px 13px;background:#303134;position:sticky;top:0;z-index:2}.head strong{font-size:14px}.hide{color:#fff;background:transparent;border:0;font-size:19px;cursor:pointer}.body{padding:12px}label{display:block;margin:9px 0 4px;color:#bdc1c6;font-weight:600}input,textarea,select{width:100%;padding:8px;border:1px solid #5f6368;border-radius:6px;background:#303134;color:#fff;font:13px Arial,sans-serif}textarea{resize:vertical;min-height:62px}#urls{min-height:115px}#report{min-height:75px}#details{min-height:58px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:11px}button.action{border:0;border-radius:6px;padding:10px 8px;cursor:pointer;font-weight:700;color:#fff;background:#1a73e8}button.secondary{background:#5f6368}button.danger{background:#a50e0e}button:disabled{opacity:.45;cursor:not-allowed}.status{padding:9px;margin:10px 0 0;background:#303134;border-left:3px solid #8ab4f8;border-radius:4px;white-space:pre-wrap}.status.warn{border-left-color:#fbbc04}.status.error{border-left-color:#ea4335}.progress{color:#bdc1c6;margin-top:7px}.hint{color:#bdc1c6;font-size:11px;margin-top:8px}.mini{font-size:11px;color:#bdc1c6;font-weight:400}.step{padding:8px;border-radius:6px;background:#263238;color:#cfe8ff;margin-top:8px}.counter{float:right;color:#bdc1c6;font-size:11px}
     </style>
     <section class="panel">
-      <header class="head"><strong>Google – Spam-Meldehilfe v1.9.1</strong><button class="hide" id="hide" title="Panel einklappen">−</button></header>
+      <header class="head"><strong>Google – Spam-Meldehilfe v1.9.2</strong><button class="hide" id="hide" title="Panel einklappen">−</button></header>
       <div class="body">
         <label for="brand">Marke / Firmenname (optional)</label><input id="brand" type="text" placeholder="z. B. Serhano’s Juwelier">
         <label for="ownedSite">Eigene Website / Domain (optional)</label><input id="ownedSite" type="text" placeholder="z. B. https://serhanos.com">
@@ -424,6 +424,8 @@
   }
 
   async function fillReport() {
+    // Kurz warten, damit Schritt 2/2 stabil sichtbar ist, bevor geschrieben wird.
+    await sleep(2000);
     const { query, additional, required } = findReportFields();
     // In Googles aktuellem Formular heißt das Textfeld
     // „Gibt es noch etwas, das wir wissen sollten?“.
@@ -473,6 +475,9 @@
     if (!formReady) {
       return { ok:false, kind:'warn', message:'Das Google-Meldeformular wurde auf dieser Seite nicht erkannt. Es wurde nichts verändert. Bitte prüfe, ob du angemeldet bist und das Formular „Spam melden“ sichtbar ist.' };
     }
+
+    // Kurz warten, damit Google das Formular vollständig aufgebaut hat.
+    await sleep(2500);
 
     let urlsFilled = false;
     let categoryChosen = false;
@@ -701,7 +706,11 @@
       setStatus('Gespeicherte Einstellungen konnten nicht geladen werden: ' + error.message, 'error');
       return;
     }
-    if (resume) autoPrepare();
+    if (resume) {
+      setStatus('Neuer Bericht geöffnet. Kurze Pause, dann wird automatisch vorbereitet …');
+      await sleep(5000);
+      autoPrepare();
+    }
   })();
 
   setInterval(() => { if (captchaVisible()) pauseForCaptcha(); }, 1200);
