@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Google Interaktions-Demo",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Transparente Google-Demo mit 1 bis 200 Durchläufen und einstellbarer Pause von 10 Sekunden bis 60 Minuten.",
   "permissions": [
     "storage",
